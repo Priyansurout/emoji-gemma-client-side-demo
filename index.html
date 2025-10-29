@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Gemma ✨ (Client-Side)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .spinner { display: inline-block; border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 50%; border-top-color: #fff; width: 1.25em; height: 1.25em; animation: spin 1s linear infinite; vertical-align: middle; }
+        html, body { height: 100%; overflow: hidden; }
+        body { background: linear-gradient(120deg, #e0c3fc 0%, #8ec5fc 100%); /* Lighter Gradient */ } /* Adjusted background */
+
+        #response-output button {
+            transition: transform 0.1s ease-in-out, background-color 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer; font-size: 1.75rem; /* Adjusted size slightly */ padding: 0.75rem 1.25rem; margin: 0.35rem;
+            border-radius: 9999px; background-color: #ffffff; border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05); /* Softer shadow */
+        }
+        #response-output button:hover {
+            background-color: #f9fafb; transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+         #response-output button:focus-visible { /* Better focus indicator */
+            outline: 2px solid #2563eb; outline-offset: 2px;
+         }
+        .generating { opacity: 0.7; cursor: not-allowed; }
+    </style>
+</head>
+<body class="flex items-center justify-center font-sans p-4">
+
+    <div class="w-full max-w-xl text-center"> <!-- Adjusted max-width -->
+
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-800 mb-2">Emoji Gemma ✨</h1>
+            <p class="text-gray-600 mb-4">Translate text to fun combinations of emoji!</p>
+            <span class="inline-flex items-center bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-full">
+                <svg class="w-3 h-3 mr-1.5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                Runs entirely in your browser
+            </span>
+        </div>
+
+        <!-- Input Section -->
+        <div class="mb-6 relative">
+             <label for="prompt-input" class="sr-only">Enter text:</label>
+             <input type="text" id="prompt-input" class="w-full py-4 pl-6 pr-16 border border-gray-300 rounded-full focus:ring-2 focus:ring-blue-500 focus:outline-none text-lg placeholder-gray-400 shadow-sm" placeholder="Type something...">
+             <button id="generate-btn" disabled class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold p-3 rounded-full transition duration-200 flex items-center justify-center aspect-square">
+                 <svg class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                 <div class="spinner"></div> <!-- Spinner initially visible -->
+                 <span class="sr-only">Generate</span>
+             </button>
+        </div>
+
+        <!-- Status Message Area -->
+        <div id="status-message" class="mt-4 mb-4 text-sm text-gray-700 font-medium min-h-[1.25rem]" aria-live="polite">
+            Loading model (0%)
+        </div>
+
+        <!-- Output Area -->
+        <div id="response-output" class="min-h-[100px] flex flex-wrap justify-center items-center gap-2 p-4 mt-6">
+            <!-- Emoji buttons appear here -->
+        </div>
+        <p id="copy-prompt" class="text-xs text-gray-500 mt-2 opacity-0 transition-opacity duration-300">Tap button to copy emojis</p>
+
+
+        <!-- Footer -->
+         <p class="text-xs text-gray-600 mt-10">
+             Model: <a href="https://huggingface.co/Priyansu19/Priyansu-gemma-3-270m-it-onnx" target="_blank" class="text-blue-700 hover:underline">Priyansu19/Priyansu-gemma-3-270m-it-onnx</a>
+         </p>
+
+    </div> <!-- End Main Content Container -->
+
+    <script type="module" src="script.js"></script>
+    <!-- Inline script for button state based on status message -->
+     <script>
+        const btn = document.getElementById('generate-btn');
+        const spinner = btn.querySelector('.spinner');
+        const arrow = btn.querySelector('svg');
+        const statusMsg = document.getElementById('status-message');
+        const copyPrompt = document.getElementById('copy-prompt');
+        const responseOutput = document.getElementById('response-output');
+
+
+        function updateButtonState(statusText) {
+            const lowerStatus = statusText.toLowerCase();
+            const hasResults = responseOutput.childElementCount > 0;
+
+            if (lowerStatus.includes('loading model') || lowerStatus.includes('generating...')) {
+                arrow.classList.add('hidden'); spinner.classList.remove('hidden'); btn.disabled = true;
+                btn.classList.add('generating'); // Add generating class for visual feedback if needed
+                if(copyPrompt) copyPrompt.classList.add('opacity-0');
+            } else { // Assume ready, copied, failed, or empty result state
+                arrow.classList.remove('hidden'); spinner.classList.add('hidden'); btn.disabled = false;
+                btn.classList.remove('generating');
+                if(copyPrompt && hasResults) copyPrompt.classList.remove('opacity-0');
+                 else if (copyPrompt) copyPrompt.classList.add('opacity-0');
+            }
+        }
+
+        const observer = new MutationObserver(mutations => {
+          mutations.forEach(mutation => { updateButtonState(mutation.target.textContent); });
+        });
+        observer.observe(statusMsg, { childList: true, characterData: true, subtree: true });
+
+        // Observe output changes to toggle copy prompt
+        const outputObserver = new MutationObserver(() => {
+             updateButtonState(statusMsg.textContent); // Re-run state check when output changes
+        });
+         outputObserver.observe(responseOutput, { childList: true });
+
+
+        // Initial check
+        updateButtonState(statusMsg.textContent);
+    </script>
+</body>
+</html>
+
